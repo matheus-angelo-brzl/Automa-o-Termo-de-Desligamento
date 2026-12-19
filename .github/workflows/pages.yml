@@ -1,0 +1,66 @@
+name: Publicar no GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  # Deve ser igual à versão de `wasm-bindgen` no Cargo.toml
+  WASM_BINDGEN_VERSION: 0.2.100
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Testes
+        run: cargo test
+
+      - name: Cache do wasm-bindgen-cli
+        id: wb
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-cli-${{ env.WASM_BINDGEN_VERSION }}
+
+      - name: Instalar wasm-bindgen-cli
+        if: steps.wb.outputs.cache-hit != 'true'
+        run: cargo install wasm-bindgen-cli --version ${{ env.WASM_BINDGEN_VERSION }} --locked
+
+      - name: Compilar para WASM
+        run: |
+          cargo build --release --lib --target wasm32-unknown-unknown
+          wasm-bindgen target/wasm32-unknown-unknown/release/termo_encerramento.wasm \
+            --target web --no-typescript --out-dir web/pkg
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

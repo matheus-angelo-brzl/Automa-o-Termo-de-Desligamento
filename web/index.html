@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Termo de Encerramento de Voluntariado</title>
+<style>
+  :root { --bg:#f6f7fb; --card:#fff; --ink:#14213d; --muted:#5b6478; --line:#d9deea; --brand:#1d4ed8; --warn:#b45309; --warnbg:#fff7ed; --err:#b91c1c; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0e1424; --card:#161e33; --ink:#e8ecf8; --muted:#97a0b8; --line:#2a3552; --brand:#6b93ff; --warn:#fbbf6a; --warnbg:#2a2113; --err:#f87171; }
+  }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif }
+  main { max-width:720px; margin:0 auto; padding:32px 16px 64px }
+  h1 { font-size:1.5rem; margin:0 0 4px }
+  .sub { color:var(--muted); margin:0 0 24px }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px }
+  .card h2 { font-size:1rem; margin:0 0 12px }
+  #drop { border:2px dashed var(--line); border-radius:12px; padding:28px; text-align:center; color:var(--muted); cursor:pointer }
+  #drop.over, #drop:focus-visible { border-color:var(--brand); color:var(--ink); outline:none }
+  #drop b { color:var(--brand) }
+  label { display:block; font-size:.85rem; color:var(--muted); margin:12px 0 4px }
+  input, textarea { width:100%; font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px }
+  input:focus, textarea:focus { outline:2px solid var(--brand); outline-offset:1px }
+  .vazio { border-color:var(--warn); background:var(--warnbg) }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:0 16px }
+  @media (max-width:560px) { .grid { grid-template-columns:1fr } }
+  button { font:inherit; font-weight:600; background:var(--brand); color:#fff; border:0; border-radius:8px; padding:10px 18px; cursor:pointer; margin-top:20px }
+  button:disabled { opacity:.5; cursor:default }
+  #msg { margin-top:12px; font-size:.9rem; color:var(--err); min-height:1.2em }
+  #msg.ok { color:var(--brand) }
+  .nota { font-size:.85rem; color:var(--muted) }
+  [hidden] { display:none !important }
+</style>
+</head>
+<body>
+<main>
+  <h1>Termo de Encerramento de Voluntariado</h1>
+  <p class="sub">Envie o Termo de Voluntariado (.docx), confira os dados e baixe o Termo de Encerramento pronto.</p>
+
+  <div class="card">
+    <div id="drop" tabindex="0" role="button" aria-label="Escolher arquivo .docx">
+      <div id="dropTxt">Arraste o <b>.docx</b> aqui ou clique para escolher</div>
+      <input id="arq" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+    </div>
+    <p class="nota">Tudo é processado no seu navegador. O arquivo não é enviado a nenhum servidor.</p>
+  </div>
+
+  <form id="form" class="card" hidden>
+    <h2>Confira os dados extraídos</h2>
+    <label for="nome">Nome completo</label><input id="nome">
+    <label for="qualificacao">Nacionalidade, estado civil, profissão</label><input id="qualificacao">
+    <div class="grid">
+      <div><label for="cpf">CPF</label><input id="cpf"></div>
+      <div><label for="rg">RG</label><input id="rg"></div>
+    </div>
+    <label for="endereco">Endereço</label><textarea id="endereco" rows="2"></textarea>
+    <div class="grid">
+      <div><label for="data_inicio">Início do voluntariado</label><input id="data_inicio" type="date"></div>
+      <div><label for="data_fim">Encerramento</label><input id="data_fim" type="date"></div>
+    </div>
+    <label for="data_assinatura">Data de assinatura do termo</label><input id="data_assinatura" type="date" style="max-width:50%">
+    <button id="gerar" type="submit">Gerar termo de encerramento</button>
+    <div id="msg" role="status"></div>
+  </form>
+  <div id="erro" class="nota" style="color:var(--err)"></div>
+</main>
+
+<script type="module">
+import init, { extrair, gerar } from "./pkg/termo_encerramento.js";
+
+const $ = (id) => document.getElementById(id);
+const CAMPOS = ["nome","qualificacao","cpf","rg","endereco","data_inicio","data_fim","data_assinatura"];
+const DATAS = ["data_inicio","data_fim","data_assinatura"];
+const paraIso = (br) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(br||""); return m ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
+const paraBr  = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||""); return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; };
+const hoje = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
+
+const pronto = init();   // carrega o WASM
+
+function marcarVazios() {
+  for (const c of CAMPOS) $(c).classList.toggle("vazio", !$(c).value.trim());
+}
+
+async function carregar(file) {
+  $("erro").textContent = ""; $("msg").textContent = "";
+  try {
+    await pronto;
+    const dados = JSON.parse(extrair(new Uint8Array(await file.arrayBuffer())));
+    for (const c of CAMPOS) $(c).value = DATAS.includes(c) ? paraIso(dados[c]) : (dados[c] || "");
+    $("data_fim").value = $("data_fim").value || hoje();
+    $("data_assinatura").value = $("data_assinatura").value || hoje();
+    $("dropTxt").textContent = file.name;
+    $("form").hidden = false;
+    marcarVazios();
+  } catch (e) {
+    $("form").hidden = true;
+    $("erro").textContent = String(e?.message || e);
+  }
+}
+
+const drop = $("drop"), arq = $("arq");
+drop.onclick = () => arq.click();
+drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); arq.click(); } };
+arq.onchange = () => arq.files[0] && carregar(arq.files[0]);
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); e.dataTransfer.files[0] && carregar(e.dataTransfer.files[0]); };
+$("form").addEventListener("input", marcarVazios);
+
+$("form").onsubmit = async (e) => {
+  e.preventDefault();
+  const msg = $("msg"); msg.className = ""; msg.textContent = "";
+  const d = {};
+  for (const c of CAMPOS) d[c] = DATAS.includes(c) ? paraBr($(c).value) : $(c).value.trim();
+  try {
+    await pronto;
+    const bytes = gerar(JSON.stringify(d));
+    const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `Termo de Encerramento - ${d.nome.replace(/[\\/:*?"<>|]/g, "")}.docx`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    msg.className = "ok"; msg.textContent = "Termo gerado.";
+  } catch (err) {
+    msg.textContent = String(err?.message || err);
+  }
+};
+</script>
+</body>
+</html>

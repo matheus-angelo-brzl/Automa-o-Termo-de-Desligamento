@@ -1,0 +1,5 @@
+/target
+/web/pkg
+# Termos reais contêm dados pessoais (CPF, RG, endereço): nunca versionar
+*.docx
+!/templates/encerramento.docx
