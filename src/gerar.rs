@@ -36,7 +36,8 @@ fn escapar(s: &str) -> String {
 
 fn validar(d: &Dados) -> Result<(), String> {
     let campos = [
-        ("nome", &d.nome), ("qualificação", &d.qualificacao), ("CPF", &d.cpf),
+        ("nome", &d.nome), ("nome de quem gerou o termo", &d.nome_gerador),
+        ("qualificação", &d.qualificacao), ("CPF", &d.cpf),
         ("RG", &d.rg), ("endereço", &d.endereco), ("data de início", &d.data_inicio),
         ("data de encerramento", &d.data_fim), ("data de assinatura", &d.data_assinatura),
     ];
@@ -53,11 +54,38 @@ fn validar(d: &Dados) -> Result<(), String> {
     Ok(())
 }
 
+fn inserir_nome_assinatura(xml: &str, nome: &str) -> String {
+    let mut inicio = 0;
+    while let Some(offset) = xml[inicio..].find("<w:p") {
+        let inicio_paragrafo = inicio + offset;
+        let Some(fim_relativo) = xml[inicio_paragrafo..].find("</w:p>") else {
+            break;
+        };
+        let fim_paragrafo = inicio_paragrafo + fim_relativo + "</w:p>".len();
+        let paragrafo = &xml[inicio_paragrafo..fim_paragrafo];
+        if paragrafo.contains("Assinatura do Voluntário") {
+            let nome_paragrafo = format!(
+                "<w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:b/><w:bCs/></w:rPr><w:t xml:space=\"preserve\">{}</w:t></w:r></w:p>",
+                escapar(nome)
+            );
+            return format!(
+                "{}{}{}",
+                &xml[..inicio_paragrafo],
+                nome_paragrafo,
+                &xml[inicio_paragrafo..]
+            );
+        }
+        inicio = fim_paragrafo;
+    }
+    xml.to_string()
+}
+
 /// Preenche o termo de encerramento e devolve os bytes do .docx.
 pub fn gerar(d: &Dados) -> Result<Vec<u8>, String> {
     validar(d)?;
     let valores = [
         ("nome", d.nome.trim().to_string()),
+        ("nome_gerador", d.nome_gerador.trim().to_string()),
         ("qualificacao", d.qualificacao.trim().to_string()),
         ("cpf", d.cpf.trim().to_string()),
         ("rg", d.rg.trim().to_string()),
@@ -79,6 +107,8 @@ pub fn gerar(d: &Dados) -> Result<Vec<u8>, String> {
             for (k, v) in &valores {
                 xml = xml.replace(&format!("{{{{{k}}}}}"), &escapar(v));
             }
+            xml = xml.replace("TESTEMUNHA", &escapar(d.nome_gerador.trim()));
+            xml = inserir_nome_assinatura(&xml, d.nome.trim());
             if xml.contains("{{") {
                 return Err("O template tem marcadores sem valor.".into());
             }

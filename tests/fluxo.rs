@@ -72,6 +72,7 @@ fn sem_bloco_de_qualificacao_da_erro() {
 fn dados() -> Dados {
     Dados {
         nome: "Maria & <Silva>".into(),
+        nome_gerador: "Ana Geradora".into(),
         qualificacao: "brasileira, solteira, estudante".into(),
         cpf: "111.222.333-44".into(),
         rg: "123456-7".into(),
@@ -87,6 +88,8 @@ fn gera_termo_preenchido_e_escapado() {
     let xml = texto_do_docx(&gerar(&dados()).unwrap());
     assert!(!xml.contains("{{"));
     assert!(xml.contains("Maria &amp; &lt;Silva&gt;"));
+    assert!(xml.contains("Ana Geradora"));
+    assert!(!xml.contains("TESTEMUNHA"));
     assert!(xml.contains("111.222.333-44"));
     assert!(xml.contains("18 de Dezembro de 2026"));
     assert_eq!(xml.matches("17/12/2026").count(), 2); // período + cláusula 2ª
