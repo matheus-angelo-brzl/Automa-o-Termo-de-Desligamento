@@ -50,6 +50,7 @@
     <h2>Confira os dados extraídos</h2>
     <label for="nome">Nome completo</label><input id="nome">
     <label for="nome_gerador">Nome de quem gerou o termo</label><input id="nome_gerador">
+    <label for="nome_testemunha">Nome completo da testemunha</label><input id="nome_testemunha" required>
     <label for="qualificacao">Nacionalidade, estado civil, profissão</label><input id="qualificacao">
     <div class="grid">
       <div><label for="cpf">CPF</label><input id="cpf"></div>
@@ -71,7 +72,7 @@
 import init, { extrair, gerar } from "./pkg/termo_encerramento.js";
 
 const $ = (id) => document.getElementById(id);
-const CAMPOS = ["nome","nome_gerador","qualificacao","cpf","rg","endereco","data_inicio","data_fim","data_assinatura"];
+const CAMPOS = ["nome","nome_gerador","nome_testemunha","qualificacao","cpf","rg","endereco","data_inicio","data_fim","data_assinatura"];
 const DATAS = ["data_inicio","data_fim","data_assinatura"];
 const paraIso = (br) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(br||""); return m ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
 const paraBr  = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||""); return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; };

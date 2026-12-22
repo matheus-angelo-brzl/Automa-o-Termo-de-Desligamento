@@ -73,6 +73,7 @@ fn dados() -> Dados {
     Dados {
         nome: "Maria & <Silva>".into(),
         nome_gerador: "Ana Geradora".into(),
+        nome_testemunha: "Testemunha & <Completa>".into(),
         qualificacao: "brasileira, solteira, estudante".into(),
         cpf: "111.222.333-44".into(),
         rg: "123456-7".into(),
@@ -88,7 +89,7 @@ fn gera_termo_preenchido_e_escapado() {
     let xml = texto_do_docx(&gerar(&dados()).unwrap());
     assert!(!xml.contains("{{"));
     assert!(xml.contains("Maria &amp; &lt;Silva&gt;"));
-    assert!(xml.contains("Ana Geradora"));
+    assert!(xml.contains("Testemunha &amp; &lt;Completa&gt;"));
     assert!(!xml.contains("TESTEMUNHA"));
     assert!(xml.contains("111.222.333-44"));
     assert!(xml.contains("18 de Dezembro de 2026"));

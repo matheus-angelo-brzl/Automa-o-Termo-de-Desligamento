@@ -37,6 +37,7 @@ fn escapar(s: &str) -> String {
 fn validar(d: &Dados) -> Result<(), String> {
     let campos = [
         ("nome", &d.nome), ("nome de quem gerou o termo", &d.nome_gerador),
+        ("nome completo da testemunha", &d.nome_testemunha),
         ("qualificação", &d.qualificacao), ("CPF", &d.cpf),
         ("RG", &d.rg), ("endereço", &d.endereco), ("data de início", &d.data_inicio),
         ("data de encerramento", &d.data_fim), ("data de assinatura", &d.data_assinatura),
@@ -86,6 +87,7 @@ pub fn gerar(d: &Dados) -> Result<Vec<u8>, String> {
     let valores = [
         ("nome", d.nome.trim().to_string()),
         ("nome_gerador", d.nome_gerador.trim().to_string()),
+        ("nome_testemunha", d.nome_testemunha.trim().to_string()),
         ("qualificacao", d.qualificacao.trim().to_string()),
         ("cpf", d.cpf.trim().to_string()),
         ("rg", d.rg.trim().to_string()),

@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 pub struct Dados {
     pub nome: String,
     pub nome_gerador: String,
+    pub nome_testemunha: String,
     /// Ex.: "brasileiro, solteiro, estudante"
     pub qualificacao: String,
     pub cpf: String,
