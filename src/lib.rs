@@ -4,9 +4,11 @@
 
 mod extrair;
 mod gerar;
+mod certificado;
 
 pub use extrair::extrair;
 pub use gerar::{data_extenso, gerar};
+pub use certificado::{calcular_horas, gerar_certificado, DadosCertificado};
 
 use serde::{Deserialize, Serialize};
 
@@ -46,5 +48,12 @@ mod wasm {
     pub fn gerar(dados_json: &str) -> Result<Vec<u8>, JsError> {
         let dados = serde_json::from_str(dados_json).map_err(|e| JsError::new(&e.to_string()))?;
         crate::gerar(&dados).map_err(|e| JsError::new(&e))
+    }
+
+    /// Recebe o JSON dos dados do certificado e devolve os bytes do DOCX gerado.
+    #[wasm_bindgen]
+    pub fn gerar_certificado(dados_json: &str) -> Result<Vec<u8>, JsError> {
+        let dados = serde_json::from_str(dados_json).map_err(|e| JsError::new(&e.to_string()))?;
+        crate::gerar_certificado(&dados).map_err(|e| JsError::new(&e))
     }
 }

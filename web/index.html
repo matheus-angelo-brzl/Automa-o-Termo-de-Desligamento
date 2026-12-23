@@ -38,6 +38,29 @@
   <h1>Termo de Encerramento de Voluntariado</h1>
   <p class="sub">Envie o Termo de Voluntariado (.docx), confira os dados e baixe o Termo de Encerramento pronto.</p>
 
+  <form id="certForm" class="card">
+    <h2>Certificado de horas</h2>
+    <label for="cert_modelo">Modelo</label>
+    <select id="cert_modelo" required>
+      <option value="gerais">Horas gerais</option>
+      <option value="ect">Engenharia de Computação (ECT)</option>
+      <option value="computacao">Engenharia de Computação</option>
+      <option value="software">Engenharia de Software</option>
+      <option value="mecatronica">Engenharia Mecatrônica</option>
+      <option value="ti">Tecnologia da Informação</option>
+    </select>
+    <label for="cert_nome">Nome completo</label><input id="cert_nome" required>
+    <label for="cert_cpf">CPF</label><input id="cert_cpf" required>
+    <label for="cert_cargo">Cargo/atividade</label><input id="cert_cargo" required>
+    <div class="grid">
+      <div><label for="cert_data_inicio">Início</label><input id="cert_data_inicio" type="date" required></div>
+      <div><label for="cert_data_fim">Fim</label><input id="cert_data_fim" type="date" required></div>
+    </div>
+    <label for="cert_data_emissao">Data de emissão</label><input id="cert_data_emissao" type="date" required>
+    <button type="submit">Gerar certificado</button>
+    <div id="certMsg" role="status"></div>
+  </form>
+
   <div class="card">
     <div id="drop" tabindex="0" role="button" aria-label="Escolher arquivo .docx">
       <div id="dropTxt">Arraste o <b>.docx</b> aqui ou clique para escolher</div>
@@ -69,7 +92,7 @@
 </main>
 
 <script type="module">
-import init, { extrair, gerar } from "./pkg/termo_encerramento.js";
+ import init, { extrair, gerar, gerar_certificado } from "./pkg/termo_encerramento.js";
 
 const $ = (id) => document.getElementById(id);
 const CAMPOS = ["nome","nome_gerador","nome_testemunha","qualificacao","cpf","rg","endereco","data_inicio","data_fim","data_assinatura"];
@@ -79,6 +102,8 @@ const paraBr  = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||""); 
 const hoje = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
 
 const pronto = init();   // carrega o WASM
+const dataCert = ["cert_data_inicio", "cert_data_fim", "cert_data_emissao"];
+const valorBr = (id) => dataCert.includes(id) ? paraBr($(id).value) : $(id).value.trim();
 
 function marcarVazios() {
   for (const c of CAMPOS) $(c).classList.toggle("vazio", !$(c).value.trim());
@@ -125,6 +150,33 @@ $("form").onsubmit = async (e) => {
     a.click();
     URL.revokeObjectURL(a.href);
     msg.className = "ok"; msg.textContent = "Termo gerado.";
+  } catch (err) {
+    msg.textContent = String(err?.message || err);
+  }
+};
+
+$("certForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const msg = $("certMsg"); msg.className = ""; msg.textContent = "";
+  const d = {
+    modelo: $("cert_modelo").value,
+    nome: valorBr("cert_nome"),
+    cpf: valorBr("cert_cpf"),
+    cargo: valorBr("cert_cargo"),
+    data_inicio: valorBr("cert_data_inicio"),
+    data_fim: valorBr("cert_data_fim"),
+    data_emissao: valorBr("cert_data_emissao")
+  };
+  try {
+    await pronto;
+    const bytes = gerar_certificado(JSON.stringify(d));
+    const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `Certificado de Horas - ${d.nome.replace(/[\\/:*?"<>|]/g, "")}.docx`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    msg.className = "ok"; msg.textContent = "Certificado gerado.";
   } catch (err) {
     msg.textContent = String(err?.message || err);
   }
