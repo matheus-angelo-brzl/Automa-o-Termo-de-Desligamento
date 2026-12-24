@@ -76,6 +76,7 @@ fn dados() -> Dados {
         cpf: "111.222.333-44".into(),
         rg: "123456-7".into(),
         endereco: "Rua A, 10".into(),
+        nome_testemunha: "José Testemunha".into(),
         data_inicio: "05/03/2026".into(),
         data_fim: "17/12/2026".into(),
         data_assinatura: "18/12/2026".into(),
@@ -88,6 +89,7 @@ fn gera_termo_preenchido_e_escapado() {
     assert!(!xml.contains("{{"));
     assert!(xml.contains("Maria &amp; &lt;Silva&gt;"));
     assert!(xml.contains("111.222.333-44"));
+    assert!(xml.contains("José Testemunha"));
     assert!(xml.contains("18 de Dezembro de 2026"));
     assert_eq!(xml.matches("17/12/2026").count(), 2); // período + cláusula 2ª
     assert_eq!(xml.matches("05/03/2026").count(), 2); // cláusula 1ª + período

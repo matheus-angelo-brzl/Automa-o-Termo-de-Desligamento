@@ -1,5 +1,5 @@
 //! Termo de encerramento:
-//!   cli <termo.docx> --fim dd/mm/aaaa [--assinatura dd/mm/aaaa] [-o saida.docx]
+//!   cli <termo.docx> --fim dd/mm/aaaa --testemunha "Nome" [--assinatura dd/mm/aaaa] [-o saida.docx]
 //! Certificado de horas (nome, CPF e início vêm do termo):
 //!   cli <termo.docx> --certificado <gerais|ect|computacao|software|mecatronica|ti> --cargo "Cargo"
 //!       --fim dd/mm/aaaa [--emissao dd/mm/aaaa] [-o saida.docx]
@@ -24,6 +24,7 @@ fn main() {
         (certificado::gerar_certificado(&d).unwrap_or_else(|e| falha(e)), "certificado.docx")
     } else {
         let mut d = extrair(&bytes).unwrap_or_else(|e| falha(e));
+        d.nome_testemunha = pega("--testemunha").unwrap_or_else(|| falha("informe --testemunha".into()));
         d.data_assinatura = pega("--assinatura").unwrap_or_else(|| fim.clone());
         d.data_fim = fim;
         eprintln!("{}", serde_json::to_string_pretty(&d).unwrap());

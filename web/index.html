@@ -60,6 +60,7 @@
       <div class="so-enc"><label for="rg">RG</label><input id="rg"></div>
     </div>
     <div class="so-enc"><label for="endereco">Endereço</label><textarea id="endereco" rows="2"></textarea></div>
+    <div class="so-enc"><label for="nome_testemunha">Nome da testemunha</label><input id="nome_testemunha"></div>
     <div class="so-cert" hidden>
       <div class="grid">
         <div><label for="cargo">Cargo / atividade</label><input id="cargo" placeholder="Ex.: Voluntário(a) de Projetos"></div>
@@ -90,7 +91,7 @@
 import init, { extrair, gerar, gerar_certificado, calcular_horas } from "./pkg/termo_encerramento.js";
 
 const $ = (id) => document.getElementById(id);
-const CAMPOS = ["nome","qualificacao","cpf","rg","endereco","data_inicio","data_fim","data_assinatura"];
+const CAMPOS = ["nome","qualificacao","cpf","rg","endereco","nome_testemunha","data_inicio","data_fim","data_assinatura"];
 const DATAS = ["data_inicio","data_fim","data_assinatura"];
 const paraIso = (br) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(br||""); return m ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
 const paraBr  = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||""); return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; };
@@ -101,7 +102,7 @@ const pronto = init();   // carrega o WASM
 const cert = () => $("modo").value === "certificado";
 const ativos = () => cert()
   ? ["nome","cpf","cargo","data_inicio","data_fim","data_assinatura"]
-  : ["nome","qualificacao","cpf","rg","endereco","data_inicio","data_fim","data_assinatura"];
+  : ["nome","qualificacao","cpf","rg","endereco","nome_testemunha","data_inicio","data_fim","data_assinatura"];
 
 function marcarVazios() {
   for (const c of [...CAMPOS, "cargo"]) $(c).classList.toggle("vazio", ativos().includes(c) && !$(c).value.trim());

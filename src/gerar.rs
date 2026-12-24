@@ -1,4 +1,5 @@
 use crate::Dados;
+use regex_lite::Regex;
 use std::io::{Cursor, Read, Write};
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipArchive, ZipWriter};
 
@@ -34,10 +35,24 @@ fn escapar(s: &str) -> String {
         .replace('\'', "&apos;")
 }
 
+/// O Word/Google Docs costuma quebrar um marcador em vários trechos de formatação, por exemplo
+/// `{{` + `nome` + `}}` em três `<w:r>`. Junta o marcador de volta num trecho só (o texto fica
+/// com a formatação do trecho onde o `{{` começa).
+fn juntar_marcadores(xml: &str) -> String {
+    let marcador = Regex::new(r"\{\{(?:[^{}<]|<[^>]*>)*\}\}").unwrap();
+    let tags = Regex::new(r"<[^>]*>").unwrap();
+    marcador
+        .replace_all(xml, |c: &regex_lite::Captures| {
+            let m = &c[0];
+            format!("{{{{{}}}}}", tags.replace_all(&m[2..m.len() - 2], "").trim())
+        })
+        .into_owned()
+}
+
 fn validar(d: &Dados) -> Result<(), String> {
     let campos = [
         ("nome", &d.nome), ("qualificação", &d.qualificacao), ("CPF", &d.cpf),
-        ("RG", &d.rg), ("endereço", &d.endereco), ("data de início", &d.data_inicio),
+        ("RG", &d.rg), ("endereço", &d.endereco), ("nome da testemunha", &d.nome_testemunha), ("data de início", &d.data_inicio),
         ("data de encerramento", &d.data_fim), ("data de assinatura", &d.data_assinatura),
     ];
     let faltam: Vec<&str> = campos.iter().filter(|(_, v)| v.trim().is_empty()).map(|(n, _)| *n).collect();
@@ -62,6 +77,7 @@ pub fn gerar(d: &Dados) -> Result<Vec<u8>, String> {
         ("cpf", d.cpf.trim().to_string()),
         ("rg", d.rg.trim().to_string()),
         ("endereco", d.endereco.trim().to_string()),
+        ("nome_testemunha", d.nome_testemunha.trim().to_string()),
         ("data_inicio", d.data_inicio.trim().to_string()),
         ("data_fim", d.data_fim.trim().to_string()),
         ("data_assinatura", data_extenso(&d.data_assinatura).unwrap()),
@@ -76,11 +92,13 @@ pub fn gerar(d: &Dados) -> Result<Vec<u8>, String> {
         if nome == "word/document.xml" {
             let mut xml = String::new();
             arq.by_name(&nome).map_err(|e| err(&e))?.read_to_string(&mut xml).map_err(|e| err(&e))?;
+            xml = juntar_marcadores(&xml);
             for (k, v) in &valores {
                 xml = xml.replace(&format!("{{{{{k}}}}}"), &escapar(v));
             }
-            if xml.contains("{{") {
-                return Err("O template tem marcadores sem valor.".into());
+            if let Some(pos) = xml.find("{{") {
+                let trecho: String = xml[pos..].chars().take(40).collect();
+                return Err(format!("O template tem um marcador desconhecido ou quebrado: \"{trecho}\""));
             }
             let opc = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
             saida.start_file(&nome, opc).map_err(|e| err(&e))?;
@@ -91,4 +109,17 @@ pub fn gerar(d: &Dados) -> Result<Vec<u8>, String> {
         }
     }
     Ok(saida.finish().map_err(|e| err(&e))?.into_inner())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::juntar_marcadores;
+
+    #[test]
+    fn junta_marcador_quebrado_em_varios_trechos() {
+        let xml = "<w:r><w:t>Nome: {{</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>no</w:t></w:r><w:r><w:t>me}}, ok</w:t></w:r>";
+        assert_eq!(juntar_marcadores(xml), "<w:r><w:t>Nome: {{nome}}, ok</w:t></w:r>");
+        let inteiro = "<w:t>{{cpf}} e {{rg}}</w:t>";
+        assert_eq!(juntar_marcadores(inteiro), inteiro);
+    }
 }

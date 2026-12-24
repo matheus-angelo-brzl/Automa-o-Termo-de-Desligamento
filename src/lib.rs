@@ -21,6 +21,8 @@ pub struct Dados {
     pub cpf: String,
     pub rg: String,
     pub endereco: String,
+    /// Nome da testemunha que assina o termo de encerramento (informado pelo usuário).
+    pub nome_testemunha: String,
     /// Data do Termo de Voluntariado (início do período).
     pub data_inicio: String,
     /// Data de encerramento (fim do período). Informada pelo usuário.
