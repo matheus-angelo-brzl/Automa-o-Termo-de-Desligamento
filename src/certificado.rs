@@ -15,7 +15,11 @@ const MESES: [&str; 12] = [
 	"Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
 ];
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Campos do certificado. Datas no formato `dd/mm/aaaa`.
+/// `nome`, `cpf` e `data_inicio` vêm do Termo de Voluntariado (ver `extrair_certificado`);
+/// `cargo`, `data_fim` e `data_emissao` são informados pelo usuário.
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct DadosCertificado {
 	pub modelo: String,
 	pub nome: String,
@@ -130,6 +134,9 @@ fn por_extenso(n: u32) -> String {
 		"dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove",
 	];
 	const DEZENAS: [&str; 10] = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
+	if n >= 1000 {
+		return n.to_string();
+	}
 	if n < 20 {
 		return UNIDADES[n as usize].into();
 	}
@@ -151,6 +158,21 @@ fn substituir_primeiro(texto: String, antigo: &str, novo: &str) -> String {
 	}
 }
 
+const MARCADORES: [&str; 6] = ["[NOME]", "XXX.XXX.XXX-XX", "[CARGO]", "XX de XXXX de 20XX", "40 (cinquenta)", "XX (xxxx)"];
+
+/// Nos modelos, os campos a preencher estão em vermelho ou com fundo colorido. Tira essa marcação
+/// dos trechos que têm um marcador, para o texto preenchido sair com a formatação normal.
+fn limpar_destaques(xml: &str) -> String {
+	let trecho = regex_lite::Regex::new(r"(?s)<w:r(?: [^>]*)?>.*?</w:r>").unwrap();
+	let marcas = regex_lite::Regex::new(r"<w:(?:color|shd) [^>]*/>").unwrap();
+	trecho
+		.replace_all(xml, |c: &regex_lite::Captures| {
+			let t = &c[0];
+			if MARCADORES.iter().any(|m| t.contains(m)) { marcas.replace_all(t, "").into_owned() } else { t.to_string() }
+		})
+		.into_owned()
+}
+
 fn template(modelo: &str) -> Option<&'static [u8]> {
 	match modelo {
 		"gerais" => Some(GERAIS),
@@ -161,6 +183,20 @@ fn template(modelo: &str) -> Option<&'static [u8]> {
 		"ti" => Some(TI),
 		_ => None,
 	}
+}
+
+/// Lê o Termo de Voluntariado (.docx, modelo antigo ou novo) e devolve os dados do certificado
+/// com nome, CPF e data de início já preenchidos. `cargo`, `data_fim` e `data_emissao` ficam
+/// vazios para o usuário completar.
+pub fn extrair_certificado(docx: &[u8], modelo: &str) -> Result<DadosCertificado, String> {
+	let t = crate::extrair(docx)?;
+	Ok(DadosCertificado {
+		modelo: modelo.to_string(),
+		nome: t.nome,
+		cpf: t.cpf,
+		data_inicio: t.data_inicio,
+		..DadosCertificado::default()
+	})
 }
 
 pub fn gerar_certificado(d: &DadosCertificado) -> Result<Vec<u8>, String> {
@@ -180,16 +216,24 @@ pub fn gerar_certificado(d: &DadosCertificado) -> Result<Vec<u8>, String> {
 		if nome_arquivo == "word/document.xml" {
 			let mut xml = String::new();
 			arq.by_name(&nome_arquivo).map_err(|e| e.to_string())?.read_to_string(&mut xml).map_err(|e| e.to_string())?;
+			xml = limpar_destaques(&xml);
 			xml = xml.replace("[NOME]", &escapar(d.nome.trim()));
 			xml = xml.replace("XXX.XXX.XXX-XX", &escapar(d.cpf.trim()));
 			xml = xml.replace("[CARGO]", &escapar(d.cargo.trim()));
 			xml = substituir_primeiro(xml, "XX de XXXX de 20XX", &escapar(&inicio));
 			xml = substituir_primeiro(xml, "XX de XXXX de 20XX", &escapar(&fim));
-			xml = xml.replace("Natal/RN, XX de XXXX de 20XX", &format!("Natal/RN, {}", escapar(&emissao)));
+			// O 3º marcador ("Natal/RN, " + "XX de XXXX de 20XX.") está em trechos separados no Word,
+			// por isso não dá para procurar "Natal/RN, XX..." de uma vez: troca-se só a data.
+			xml = substituir_primeiro(xml, "XX de XXXX de 20XX", &escapar(&emissao));
 			xml = xml.replace("PAULO COSTA BRAGA", "Miguel");
 			xml = xml.replace("IAGO RAFAEL RAMOS CANTUÁRIA MOREIRA", "João Vitor");
 			xml = xml.replace("40 (cinquenta)", "50 (cinquenta)");
 			xml = xml.replace("XX (xxxx)", &format!("{} ({})", horas, por_extenso(horas)));
+			for sobra in ["[NOME]", "[CARGO]", "XXX.XXX.XXX-XX", "XX de XXXX", "XX (xxxx)"] {
+				if xml.contains(sobra) {
+					return Err(format!("O modelo \"{}\" ficou com o marcador \"{sobra}\" sem preencher.", d.modelo));
+				}
+			}
 			let opc = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 			saida.start_file(&nome_arquivo, opc).map_err(|e| e.to_string())?;
 			saida.write_all(xml.as_bytes()).map_err(|e| e.to_string())?;
@@ -210,6 +254,12 @@ mod tests {
 		assert_eq!(calcular_horas("01/01/2024", "30/06/2024").unwrap(), (1, 0, 50));
 		assert_eq!(calcular_horas("01/01/2024", "31/07/2024").unwrap(), (1, 1, 60));
 		assert_eq!(calcular_horas("01/01/2024", "31/12/2024").unwrap(), (2, 0, 100));
+	}
+
+	#[test]
+	fn por_extenso_nao_entra_em_panico() {
+		assert_eq!(por_extenso(150), "cento e cinquenta");
+		assert_eq!(por_extenso(2000), "2000");
 	}
 
 	#[test]
@@ -237,5 +287,7 @@ mod tests {
 		assert!(xml.contains("111.222.333-44"));
 		assert!(xml.contains("50 (cinquenta)"));
 		assert!(!xml.contains("XX (xxxx)"));
+		assert!(!xml.contains("XX de XXXX"));
+		assert!(xml.contains("1 de Julho de 2024"));
 	}
 }
